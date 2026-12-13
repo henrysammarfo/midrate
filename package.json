@@ -31,6 +31,7 @@
   },
   "devDependencies": {
     "@netlify/functions": "^7.0.0",
+    "@netlify/plugin-nextjs": "5.16.11",
     "@types/node": "24.9.1",
     "@types/react": "19.2.2",
     "autocannon": "9.0.0",

@@ -1,0 +1,7 @@
+# Next.js on Netlify: build with Next, let the Next.js runtime serve pages and API routes.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
