@@ -1,0 +1,266 @@
+{
+ "at": "2026-12-13T18:15:51.064Z",
+ "pairs": [
+  {
+   "code": "eur",
+   "fair": 0.9273950041002784,
+   "usdcFair": 0.927174,
+   "decimals": 6,
+   "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+   "freeze": "6FF2CPcL6fat16QVJH6W27DeBcX7TSqbwY3a5wtyVJLC",
+   "mintAuth": "Hy9168u7b2Toujh8SJKtKK8DWbyaBbXPzxm337R4o4XY",
+   "topPools": [
+    {
+     "id": "ArisQNcbjXPJD7RgPRvysatX3xcfHPTbcTkfD8kDoZ9i",
+     "name": "EURC / USDC",
+     "dex": "orca",
+     "liq": 445771.5993,
+     "vol": 822077.260144367
+    },
+    {
+     "id": "FgH1dEvyRQoAqJjbUzzKVoM1HYdxTqPwjEF82kDH1kVe",
+     "name": "EURC / SOL",
+     "dex": "orca",
+     "liq": 30892.2774,
+     "vol": 369.8109761569
+    },
+    {
+     "id": "2zVV22uNWdJNmkXpj5vCrMzwHGBoJdsyV7qACh29sK1w",
+     "name": "USDC / EURC 0.01%",
+     "dex": "raydium-clmm",
+     "liq": 17824.1092,
+     "vol": 48290.3957892162
+    }
+   ],
+   "q500": {
+    "out": 463.95756,
+    "impact": 0,
+    "route": "Whirlpool"
+   },
+   "loss500": -0.05608353478527839,
+   "q20000": {
+    "out": 18551.172856,
+    "impact": 0.00036095299556643094,
+    "route": "Whirlpool>Raydium CLMM"
+   },
+   "loss20000": -0.017644983960241056
+  },
+  {
+   "code": "chf",
+   "fair": 0.8591750055153058,
+   "usdcFair": 0.860056,
+   "decimals": 9,
+   "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+   "freeze": "51b5UJs8hyyDunrZMWL6ACDXY8FQc1hLLA3M54UksxaY",
+   "mintAuth": "51b5UJs8hyyDunrZMWL6ACDXY8FQc1hLLA3M54UksxaY",
+   "topPools": [
+    {
+     "id": "ATg3gTNEy6crHhC9xupwvou9WnUJgXc8eDpPVuJ94fSH",
+     "name": "VCHF / USDC 0.05%",
+     "dex": "raydium-clmm",
+     "liq": 401340.4243,
+     "vol": 272.5426282176
+    },
+    {
+     "id": "8A1AouU1yV45kCPwyUKTaeDUzRhkfJDv5gqDk32Lsqf2",
+     "name": "VNXAU / VCHF",
+     "dex": "orca",
+     "liq": 73672.2203,
+     "vol": 257.621484983
+    },
+    {
+     "id": "9Ef9cnck4rn1ZezSJvVUqHnA1TehGBiYw6Y2LTSuWEQW",
+     "name": "bSOL / VCHF",
+     "dex": "orca",
+     "liq": 466.9862,
+     "vol": 19.9042727708
+    }
+   ],
+   "q500": {
+    "out": 425.6361072,
+    "impact": 0.0009696555395577936,
+    "route": "Raydium CLMM"
+   },
+   "loss500": 0.9198115709343591,
+   "q20000": {
+    "out": 16965.213716635,
+    "impact": 0.004503905068672061,
+    "route": "Raydium CLMM>Raydium CLMM>Whirlpool"
+   },
+   "loss20000": 1.2703255580636563
+  },
+  {
+   "code": "gbp",
+   "fair": 0.7734329876016256,
+   "usdcFair": 0.773449,
+   "decimals": 9,
+   "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+   "freeze": "51b5UJs8hyyDunrZMWL6ACDXY8FQc1hLLA3M54UksxaY",
+   "mintAuth": "51b5UJs8hyyDunrZMWL6ACDXY8FQc1hLLA3M54UksxaY",
+   "topPools": [
+    {
+     "id": "3ezjynGVQww9wpLnT6n6rjYKHeT9TgBaND2LY5fUp64w",
+     "name": "VGBP / USDC",
+     "dex": "raydium-clmm",
+     "liq": 79303.7454,
+     "vol": 0.7706749122
+    },
+    {
+     "id": "6vKRn8F7YVoERz27jgS3WUoX7sBwaGpmxz7EA1uUw3nx",
+     "name": "ELURC / VGBP",
+     "dex": "meteora-damm-v2",
+     "liq": 211.8648,
+     "vol": 0
+    },
+    {
+     "id": "7wx5qJNDxXn7Hp1feQcai6EPFXr96bMD1tWheudoYLR3",
+     "name": "FERT / VGBP",
+     "dex": "meteora-damm-v2",
+     "liq": 177.6507,
+     "vol": 0.5696834533
+    }
+   ],
+   "q500": {
+    "out": 373.783251371,
+    "impact": 0.00010497770711683292,
+    "route": "Raydium CLMM"
+   },
+   "loss500": 3.344373109794063,
+   "q20000": {
+    "out": 14817.610971032,
+    "impact": 0.009047663461144547,
+    "route": "Raydium CLMM"
+   },
+   "loss20000": 4.208824755583418
+  },
+  {
+   "code": "mxn",
+   "fair": 19.85550019656178,
+   "usdcFair": 19.85,
+   "decimals": 9,
+   "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+   "freeze": "3mdd4X7wJjWmhF99jfTNGmSr39EXSAXcdEiS47GejduH",
+   "mintAuth": "3mdd4X7wJjWmhF99jfTNGmSr39EXSAXcdEiS47GejduH",
+   "topPools": [
+    {
+     "id": "FvkMd3wr29ZwANx5fUpvqoroX11Mtzog3xDnroSMU9SW",
+     "name": "MXNe / CETES",
+     "dex": "orca",
+     "liq": 129607.2513,
+     "vol": 0
+    },
+    {
+     "id": "2XXL7MYexQgZbMpnRhBo4w3mFQHsUbBdVkqGy9fGNsMB",
+     "name": "MXNe / USDC",
+     "dex": "orca",
+     "liq": 9277.9293,
+     "vol": 0
+    }
+   ],
+   "q500": {
+    "out": 9921.311821538,
+    "impact": 0.004680226661282162,
+    "route": "Whirlpool>Whirlpool"
+   },
+   "loss500": 0.0648513175609211,
+   "q20000": {
+    "out": 384711.192376538,
+    "impact": 0.03513097943905533,
+    "route": "Whirlpool>Whirlpool>Whirlpool"
+   },
+   "loss20000": 3.1222611951233104
+  },
+  {
+   "code": "sgd",
+   "fair": 1.295200005950972,
+   "usdcFair": 1.29,
+   "decimals": 6,
+   "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+   "freeze": "CrtdStZqGrcqrpDZ5XnmaEKvzyBNLgq6uvNKCokFgo6v",
+   "mintAuth": "CrtdStZqGrcqrpDZ5XnmaEKvzyBNLgq6uvNKCokFgo6v",
+   "topPools": [
+    {
+     "id": "4mqn2vcELXwkV1kwhTUFnH4GM9cytX7MJFwcMYr5s6gb",
+     "name": "ONYC / XSGD",
+     "dex": "orca",
+     "liq": 3343.6053,
+     "vol": 108.5154557967
+    },
+    {
+     "id": "uUCtMNX5ZoVxYi9RQpKC6C8z7sCex4M5tq5kzdnE5Wf",
+     "name": "XSGD / USDC",
+     "dex": "orca",
+     "liq": 2910.9586,
+     "vol": 47.3048381228
+    },
+    {
+     "id": "CrUBoeghFxA9tJ3w4xJq4djzVYS1XUCEkfoGMvj6Vptw",
+     "name": "XSGD / USDC",
+     "dex": "meteora",
+     "liq": 2044.6865,
+     "vol": 153.7063337834
+    }
+   ],
+   "q500": {
+    "out": 645.128369,
+    "impact": 0.006582700782556434,
+    "route": "Whirlpool>Whirlpool"
+   },
+   "loss500": 0.38166058741967435,
+   "q20000": {
+    "error": "400 No routes found"
+   }
+  }
+ ],
+ "missing": [],
+ "eurcSearch": [
+  {
+   "name": "EURC / USDC",
+   "liq": 445771.5993,
+   "base": "solana_HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr",
+   "quote": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+  },
+  {
+   "name": "EURC / USDC",
+   "liq": 460500059.4865,
+   "base": "solana_F5dpFGbZ64McLV98THWU2sWDhu75p54WssDKSKRXGtMu",
+   "quote": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+  },
+  {
+   "name": "EURC / SOL",
+   "liq": 30892.2774,
+   "base": "solana_HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr",
+   "quote": "solana_So11111111111111111111111111111111111111112"
+  },
+  {
+   "name": "EURC / SOL",
+   "liq": 1275.8228,
+   "base": "solana_HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr",
+   "quote": "solana_So11111111111111111111111111111111111111112"
+  },
+  {
+   "name": "EURC / SOL",
+   "liq": 2547.5829,
+   "base": "solana_HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr",
+   "quote": "solana_So11111111111111111111111111111111111111112"
+  },
+  {
+   "name": "EURC / SOL",
+   "liq": 9588.821,
+   "base": "solana_HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr",
+   "quote": "solana_So11111111111111111111111111111111111111112"
+  },
+  {
+   "name": "EURC / USDC",
+   "liq": 1965.4869,
+   "base": "solana_HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr",
+   "quote": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+  },
+  {
+   "name": "USDC / EURC 0.01%",
+   "liq": 17824.1092,
+   "base": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "quote": "solana_HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr"
+  }
+ ]
+}

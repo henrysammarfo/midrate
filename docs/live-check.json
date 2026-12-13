@@ -1,0 +1,28 @@
+{
+ "at": "2026-12-13T18:34:49.543Z",
+ "siws_session": {
+  "wallet": "4Ahgj5...",
+  "httpOnly": true
+ },
+ "nonce_replay_rejected": 401,
+ "live_quote_5usd_eur": {
+  "out": 4.639675,
+  "fair": 0.9269919878996934,
+  "lossPct": -0.1017,
+  "route": "Whirlpool"
+ },
+ "server_build_for_session_wallet": {
+  "bytes": 494
+ },
+ "real_fill_fixture": {
+  "signature": "YNBG5r2gsQSMDdctxqZ14iS9ZHQQf6y1kS54CcfYpjUsP79CpCVDfi2GXNeZhqhCftQ7YhjgDexh5znfsYRBLLR",
+  "direction": "EURC->USDC",
+  "in": 50,
+  "out": 53.81865
+ },
+ "mainnet_simulation_5usdc_to_eurc": {
+  "holder": "AgmLJB...",
+  "unitsConsumed": 72412,
+  "err": null
+ }
+}
