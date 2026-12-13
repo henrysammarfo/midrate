@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { env } from "./env";
+import { plainError } from "./errors";
 
 const buckets = new Map<string, { n: number; reset: number }>();
 /** Simple per-IP limiter (per server instance). */
@@ -24,7 +25,7 @@ export function badOrigin(req: Request): NextResponse | null {
   return null;
 }
 
-export function fail(e: unknown, status = 502) {
-  const msg = e instanceof Error ? e.message : "Something went wrong";
-  return NextResponse.json({ error: msg.replace(/[A-Za-z0-9_-]{30,}/g, "[hidden]") }, { status });
+export function fail(e: unknown, status?: number) {
+  const p = plainError(e);
+  return NextResponse.json({ error: p.message }, { status: status ?? p.status });
 }

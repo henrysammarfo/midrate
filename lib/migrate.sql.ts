@@ -13,4 +13,7 @@ export const MIGRATION = [
   "create unique index if not exists swaps_signature_uq on swaps(signature)",
   "create table if not exists cache (key text primary key, value jsonb not null, fetched_at timestamptz not null)",
   "create table if not exists api_budget (day text not null, source text not null, calls integer not null default 0, primary key (day, source))",
+  "create table if not exists swap_attempts (id serial primary key, user_id integer not null, quote_id text not null, pair text not null, in_amount double precision not null, quoted_out double precision not null, fair_out double precision not null, msg_hash text not null, signature text, status text not null default 'built', message text, last_valid_block_height bigint not null, created_at timestamptz not null default now(), updated_at timestamptz not null default now())",
+  "create index if not exists swap_attempts_user on swap_attempts(user_id, status)",
+  "create index if not exists swap_attempts_sig on swap_attempts(signature)",
 ];

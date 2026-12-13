@@ -4,7 +4,7 @@
 // 5) Saves a real confirmed USDC->EURC swap as a fixture for the fill-reading unit test.
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, existsSync } from "node:fs";
 const BASE = process.env.BASE || "http://localhost:3000";
 const RPC = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", EURC = "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr";
@@ -44,8 +44,9 @@ ok("live_quote_5usd_eur", { out: q.route.out, fair: q.fair, lossPct: Number(q.lo
 // 3. server build for the signed-in wallet
 r = await fetch(BASE + "/api/swap/build", { method: "POST", headers: { ...H, cookie }, body: JSON.stringify({ quoteId: q.quoteId }) });
 const b = await r.json();
-if (r.status !== 200 || !b.transaction) throw new Error("build failed " + r.status + " " + JSON.stringify(b));
-ok("server_build_for_session_wallet", { bytes: Buffer.from(b.transaction, "base64").length });
+// A brand-new wallet has no USDC and no SOL, so the server must refuse to build and say so in plain English.
+if (r.status !== 409 || b.code !== "balance" || !/no USDC/.test(b.error) || !/no SOL/.test(b.error) || /RPC|Jupiter|Error/.test(b.error)) throw new Error("empty wallet was not refused plainly " + r.status + " " + JSON.stringify(b));
+ok("empty_wallet_refused_before_build", { status: r.status, error: b.error });
 
 // 5. a real confirmed USDC -> EURC swap for the unit-test fixture
 const peg = await (await fetch(BASE + "/api/peg/eur")).json();
@@ -62,8 +63,8 @@ for (const s of sigs.filter((x) => !x.err)) {
   if (!fixture && ((de > 0n && du < 0n) || (de < 0n && du > 0n))) { fixture = { signature: s.signature, payer, inMint: de > 0n ? USDC : EURC, outMint: de > 0n ? EURC : USDC, inAtoms: (de > 0n ? -du : -de).toString(), outAtoms: (de > 0n ? de : du).toString(), tx }; if (payers.length > 8) break; }
   await new Promise((res) => setTimeout(res, 900));
 }
-if (fixture) { mkdirSync(new URL("../fixtures/", import.meta.url), { recursive: true }); writeFileSync(new URL("../fixtures/eurc-swap.json", import.meta.url), JSON.stringify(fixture)); ok("real_fill_fixture", { signature: fixture.signature, direction: fixture.inMint === USDC ? "USDC->EURC" : "EURC->USDC", in: Number(fixture.inAtoms) / 1e6, out: Number(fixture.outAtoms) / 1e6 }); }
-else console.log("SKIP real_fill_fixture: no USDC/EURC swap by the fee payer in the last 40 pool transactions");
+if (fixture && !existsSync(new URL("../fixtures/eurc-swap.json", import.meta.url))) { mkdirSync(new URL("../fixtures/", import.meta.url), { recursive: true }); writeFileSync(new URL("../fixtures/eurc-swap.json", import.meta.url), JSON.stringify(fixture)); ok("real_fill_fixture", { signature: fixture.signature, direction: fixture.inMint === USDC ? "USDC->EURC" : "EURC->USDC", in: Number(fixture.inAtoms) / 1e6, out: Number(fixture.outAtoms) / 1e6 }); }
+else console.log("SKIP real_fill_fixture: fixture already saved or none found");
 // 4. same build for a real USDC holder (a recent trader in the EURC pool that still holds USDC and SOL), simulated (sigVerify off, nothing sent)
 let holder = null;
 for (const p of payers) {
@@ -76,7 +77,7 @@ for (const p of payers) {
 if (!holder) throw new Error("no recent trader holding USDC found");
 const raw = await (await fetch("https://api.jup.ag/swap/v1/quote?inputMint=" + USDC + "&outputMint=" + EURC + "&amount=5000000&slippageBps=100&restrictIntermediateTokens=true")).json();
 await new Promise((res) => setTimeout(res, 2200));
-const sw = await (await fetch("https://api.jup.ag/swap/v1/swap", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quoteResponse: raw, userPublicKey: holder, dynamicComputeUnitLimit: true, prioritizationFeeLamports: { priorityLevelWithMaxLamports: { maxLamports: 200000, priorityLevel: "medium" } } }) })).json();
+const sw = await (await fetch("https://api.jup.ag/swap/v1/swap", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quoteResponse: raw, userPublicKey: holder, dynamicComputeUnitLimit: true, prioritizationFeeLamports: { priorityLevelWithMaxLamports: { maxLamports: 100000, priorityLevel: "medium" } } }) })).json();
 const sim = await rpc("simulateTransaction", [sw.swapTransaction, { encoding: "base64", sigVerify: false, replaceRecentBlockhash: true, commitment: "processed" }]);
 if (sim.value.err) throw new Error("simulation failed " + JSON.stringify(sim.value.err) + " " + (sim.value.logs || []).slice(-4).join(" | "));
 ok("mainnet_simulation_5usdc_to_eurc", { holder: holder.slice(0, 6) + "...", unitsConsumed: sim.value.unitsConsumed, err: null });

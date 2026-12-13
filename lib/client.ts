@@ -1,8 +1,13 @@
 "use client";
 export async function api<T = any>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(path, { ...init, headers: { ...(init?.body ? { "content-type": "application/json" } : {}), ...(init?.headers || {}) }, credentials: "same-origin" });
+  let r: Response;
+  try { r = await fetch(path, { ...init, headers: { ...(init?.body ? { "content-type": "application/json" } : {}), ...(init?.headers || {}) }, credentials: "same-origin" }); }
+  catch { throw Object.assign(new Error("No connection. Check your internet and try again."), { status: 0 }); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || "Request failed (" + r.status + ")"), { status: r.status });
+  if (!r.ok) {
+    if (r.status === 401 && j.code === "signin" && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("mr:expired"));
+    throw Object.assign(new Error(j.error || "Something went wrong (" + r.status + "). Try again."), { status: r.status, code: j.code, data: j });
+  }
   return j as T;
 }
 export const money = (n: number | null | undefined, d = 2) => (n === null || n === undefined || !Number.isFinite(n) ? "–" : n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));

@@ -85,3 +85,21 @@ export const apiBudget = pgTable("api_budget", {
   source: text("source").notNull(),
   calls: integer("calls").notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.day, t.source] })]);
+
+/** One row per swap the user tried: tracked by signature so a swap that lands while the page is closed is still recorded once. */
+export const swapAttempts = pgTable("swap_attempts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  quoteId: text("quote_id").notNull(),
+  pair: text("pair").notNull(),
+  inAmount: doublePrecision("in_amount").notNull(),
+  quotedOut: doublePrecision("quoted_out").notNull(),
+  fairOut: doublePrecision("fair_out").notNull(),
+  msgHash: text("msg_hash").notNull(),
+  signature: text("signature"),
+  status: text("status").notNull().default("built"), // built, signed, sent, confirmed, failed, expired
+  message: text("message"),
+  lastValidBlockHeight: bigint("last_valid_block_height", { mode: "number" }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});

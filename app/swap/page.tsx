@@ -8,6 +8,7 @@ import { Spark } from "@/components/RateCard";
 import { api, ago, money, pct, usd, SYM } from "@/lib/client";
 import { PAIRS, pairByCode } from "@/lib/pairs";
 import { parseAsk } from "@/lib/parse";
+import { validateAmount } from "@/lib/amount";
 
 const toSlider = (v: number) => Math.round((Math.log(v / 100) / Math.log(200)) * 1000);
 const fromSlider = (s: number) => { const v = 100 * Math.pow(200, s / 1000); return v < 1000 ? Math.round(v / 10) * 10 : Math.round(v / 100) * 100; };
@@ -16,6 +17,10 @@ function SwapInner() {
   const sp = useSearchParams();
   const [code, setCode] = useState<string>(pairByCode(sp.get("c") || "")?.code || "eur");
   const [amount, setAmount] = useState(2000);
+  const [amtText, setAmtText] = useState("2000");
+  const av = validateAmount(amtText);
+  const amtErr = av.ok ? "" : av.message;
+  const avUsd = av.ok ? av.usd : null;
   const [ask, setAsk] = useState("");
   const [curve, setCurve] = useState<any>(null);
   const [peg, setPeg] = useState<any>(null);
@@ -29,6 +34,7 @@ function SwapInner() {
   const seq = useRef(0);
 
   useEffect(() => { setCurve(null); setPeg(null); api("/api/curve?code=" + code).then(setCurve).catch(() => {}); api("/api/peg/" + code).then(setPeg).catch(() => {}); }, [code]);
+  useEffect(() => { if (avUsd !== null) setAmount(avUsd); else { seq.current++; setQ(null); setQErr(""); setLoadingQ(false); } }, [avUsd]);
   const fetchQuote = useCallback(async () => {
     const n = ++seq.current;
     setLoadingQ(true); setQErr("");
@@ -39,7 +45,9 @@ function SwapInner() {
   useEffect(() => { const t = setTimeout(fetchQuote, 650); return () => clearTimeout(t); }, [fetchQuote]);
   useEffect(() => { if (!curve) return; const t = setTimeout(() => api("/api/curve?code=" + code + "&amount=" + amount).then((c) => setSplit(c.split)).catch(() => {}), 700); return () => clearTimeout(t); }, [curve, code, amount]);
 
-  const onAsk = (v: string) => { setAsk(v); const r = parseAsk(v); if (r.usd) setAmount(Math.min(20000, Math.max(1, r.usd))); if (r.code) setCode(r.code); };
+  const onAsk = (v: string) => { setAsk(v); const r = parseAsk(v); if (r.usd) setAmtText(String(Math.round(r.usd * 100) / 100)); if (r.code) setCode(r.code); };
+  // The button only works for a quote that matches what is typed right now, never one left over from another amount or currency.
+  const matches = !!q?.route && q.code === code && q.usd === amount && !amtErr;
   const chips: Chip[] = [...(q?.chip ? [q.chip] : []), ...(peg?.chips ?? [])];
   return (
     <>
@@ -51,15 +59,16 @@ function SwapInner() {
             <p id="ask-help" className="field-help">Or pick below. USDC in, local stablecoin out. Up to $20,000.</p>
             <div className="chips" role="radiogroup" aria-label="Currency">{PAIRS.map((x) => <button key={x.code} type="button" role="radio" aria-checked={code === x.code} className={"chip" + (code === x.code ? " on" : "")} onClick={() => setCode(x.code)}>{x.code.toUpperCase()} <small>{x.symbol}</small></button>)}</div>
             <div className="field">
-              <div className="amt-row"><span className="field-label">Amount</span><span className="amt num">{usd(amount)}</span></div>
-              <input type="range" min={0} max={1000} value={toSlider(Math.max(100, amount))} onChange={(e) => setAmount(fromSlider(Number(e.target.value)))} aria-label="Amount in dollars" className="slider" />
+              <div className="amt-row"><span className="field-label">Amount</span><span className="amt-in"><b aria-hidden="true">$</b><input className="input amt-input num" inputMode="decimal" autoComplete="off" value={amtText} onChange={(e) => setAmtText(e.target.value)} aria-label="Amount in US dollars" aria-invalid={!!amtErr} aria-describedby="amt-err" /></span></div>
+              {amtErr ? <p id="amt-err" className="error-line" role="alert">{amtErr}</p> : <p id="amt-err" className="field-help">From $1 to $20,000, up to 2 decimals.</p>}
+              <input type="range" min={0} max={1000} value={toSlider(Math.min(20000, Math.max(100, amount)))} onChange={(e) => setAmtText(String(fromSlider(Number(e.target.value))))} aria-label="Amount in dollars" className="slider" />
               <div className="amt-ticks"><span>$100</span><span>$2k</span><span>$20k</span></div>
             </div>
           </div>
           <div className="quote surface panel" aria-live="polite">
-            <p className="eyebrow">{usd(amount)} USDC into {p.currency.toLowerCase()} ({p.symbol})</p>
-            {qErr ? <p className="error-line">{qErr}</p> : null}
-            {q?.route ? (
+            <p className="eyebrow">{amtErr ? "Your amount" : usd(amount)} USDC into {p.currency.toLowerCase()} ({p.symbol})</p>
+            {amtErr ? <p className="error-line" role="alert">Fix the amount to see a quote.</p> : qErr ? <p className="error-line" role="alert">{qErr}</p> : null}
+            {!amtErr && q?.route ? (
               <>
                 <div className="qbig"><span className="num">{s}{money(q.route.out)}</span><small>best live route</small></div>
                 <div className="kv"><span>At the fair rate</span><b className="num">{s}{money(q.loss.fairOut)}</b></div>
@@ -69,9 +78,9 @@ function SwapInner() {
                 <div className="kv"><span>Pool fees inside the rate</span><b className="num">{q.route.fees.usdcFee ? "$" + money(q.route.fees.usdcFee, 4) : ""}{q.route.fees.localFee ? " " + s + money(q.route.fees.localFee, 4) : ""}{!q.route.fees.usdcFee && !q.route.fees.localFee ? "in route" : ""}</b></div>
                 <div className="kv"><span>Route</span><b>{q.route.label}</b></div>
                 <details className="srcd"><summary>Sources and times</summary><ul>{q.sources.map((x: any) => <li key={x.label}><a href={x.url} target="_blank" rel="noreferrer">{x.label}</a> · {ago(x.fetchedAt)}</li>)}</ul></details>
-                <button type="button" className="btn btn-break btn-lg full" onClick={() => setSheet(true)} disabled={loadingQ}>Review and sign</button>
+                <button type="button" className="btn btn-break btn-lg full" onClick={() => setSheet(true)} disabled={loadingQ || !matches}>Review and sign</button>
               </>
-            ) : q && !q.route ? <p className="empty">No Solana route can fill {usd(amount)} into {p.symbol} right now. Try a smaller amount.</p> : <div className="stack-sm"><span className="skeleton" style={{ height: 44 }} /><span className="skeleton" style={{ height: 120 }} /></div>}
+            ) : !amtErr && q && !q.route ? <p className="empty">No Solana route can fill {usd(amount)} into {p.symbol} right now. Try a smaller amount, or split it into several swaps.</p> : amtErr ? null : <div className="stack-sm"><span className="skeleton" style={{ height: 44 }} /><span className="skeleton" style={{ height: 120 }} /></div>}
             {loadingQ && q ? <p className="hint"><i className="spinner" /> Updating quote…</p> : null}
           </div>
         </div>
@@ -92,7 +101,7 @@ function SwapInner() {
           </div>
         </div>
       </section>
-      {sheet && q?.route ? <SignSheet q={q} symbol={p.symbol} onClose={() => setSheet(false)} requote={fetchQuote} /> : null}
+      {sheet && !amtErr && q?.route ? <SignSheet q={q} symbol={p.symbol} onClose={() => setSheet(false)} requote={fetchQuote} /> : null}
     </>
   );
 }

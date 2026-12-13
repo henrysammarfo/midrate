@@ -4,7 +4,7 @@ import { PAIRS, USDC_MINT, pairByCode, lookAlikeOf, type Pair } from "./pairs";
 import { exchangeRates, usdcSimple, tokenWithPools, poolOhlcvHour, usdcChart, searchPools } from "./coingecko";
 import { quote as jupQuote } from "./jupiter";
 import { rpc } from "./rpc";
-import { cached } from "./cache";
+import { cached, peek } from "./cache";
 import { db, schema } from "./db";
 import { fairFromBtcRates, fromAtoms, toAtoms, loss, gapPct, lossAt, splitSuggestion, pegValue, maxDrift, valueAt, type CurvePoint } from "./fair";
 import { authorityChips, liquidityChip, lookAlikeChip, lossChip, pegChip, type Chip, type LookAlike } from "./risk";
@@ -96,23 +96,52 @@ export async function liveQuote(code: string, usd: number, slippageBps = 100) {
   };
 }
 
-/** Cost by size: live Jupiter quotes at six sizes measured against the fair rate. Cached 10 minutes per pair. */
+/** A saved cost curve is shown as live for 40 minutes, then flagged old. The scheduled job (every 10 minutes while people visit) rebuilds the two oldest pairs, so every pair is rebuilt about every 30 minutes. */
+export const CURVE_FRESH_MS = 40 * 60_000;
+const CURVE_HARD_MS = 24 * 3600_000; // an older copy is still served instantly (labelled old); only a pair with nothing saved is built live
+
+async function buildCurve(p: Pair, deadline = Infinity) {
+  const [mi, fr] = await Promise.all([mintInfo(p.mint), fairRates()]);
+  const fair = fr.rates[p.code].fair;
+  const pts: { usd: number; out: number | null; pct: number | null; route: string | null }[] = [];
+  for (const usd of SIZES) {
+    if (Date.now() > deadline) throw new Error("curve build ran out of time");
+    const q = await jupQuote(USDC_MINT, p.mint, toAtoms(usd, 6), 100);
+    if (!q) { pts.push({ usd, out: null, pct: null, route: null }); continue; }
+    const out = fromAtoms(q.outAmount, mi.value.decimals);
+    pts.push({ usd, out, pct: loss(usd, fair, out).pct, route: routeLabel(q) });
+  }
+  return { fair, points: pts };
+}
+type CurveValue = { fair: number; points: { usd: number; out: number | null; pct: number | null; route: string | null }[] };
+const curveOut = (p: Pair, v: CurveValue, fetchedAt: string, stale: boolean, sources: Source[]) => ({ code: p.code, ...v, fetchedAt, stale: stale || Date.now() - new Date(fetchedAt).getTime() > CURVE_FRESH_MS, sources });
+
+/** Cost by size for the pages: served from the saved copy. Builds live only if there is nothing saved (first ever load, or the schedule stopped). */
 export async function curve(code: string) {
   const p = pairByCode(code);
   if (!p) throw new Error("unknown currency");
-  const [mi, fr] = await Promise.all([mintInfo(p.mint), fairRates()]);
-  const c = await cached("curve:" + p.code, 10 * 60_000, async () => {
-    const fair = fr.rates[p.code].fair;
-    const pts: { usd: number; out: number | null; pct: number | null; route: string | null }[] = [];
-    for (const usd of SIZES) {
-      const q = await jupQuote(USDC_MINT, p.mint, toAtoms(usd, 6), 100);
-      if (!q) { pts.push({ usd, out: null, pct: null, route: null }); continue; }
-      const out = fromAtoms(q.outAmount, mi.value.decimals);
-      pts.push({ usd, out, pct: loss(usd, fair, out).pct, route: routeLabel(q) });
-    }
-    return { fair, points: pts };
-  });
-  return { code: p.code, ...c.value, fetchedAt: c.fetchedAt, stale: c.stale, sources: [...fr.sources, { label: "Jupiter Swap API routes at 6 sizes", url: "https://dev.jup.ag/docs/swap", fetchedAt: c.fetchedAt }] };
+  const fr = await fairRates();
+  const c = await cached<CurveValue>("curve:" + p.code, CURVE_HARD_MS, () => buildCurve(p));
+  return curveOut(p, c.value, c.fetchedAt, c.stale, [...fr.sources, { label: "Jupiter Swap API routes at 6 sizes", url: "https://dev.jup.ag/docs/swap", fetchedAt: c.fetchedAt }]);
+}
+/** Only what is saved, never calls Jupiter. Null if nothing is saved yet. */
+export async function curvePeek(code: string) {
+  const p = pairByCode(code);
+  if (!p) throw new Error("unknown currency");
+  const c = await peek<CurveValue>("curve:" + p.code);
+  return c ? curveOut(p, c.value, c.fetchedAt, false, []) : null;
+}
+/** Used by the scheduled job: rebuild the oldest curves first, as many as fit in the time budget. */
+export async function refreshCurves(startedAt: number, budgetMs = 27_000, perPairMs = 13_000, minAgeMs = 4 * 60_000) {
+  const ages = await Promise.all(PAIRS.map(async (p) => ({ p, age: (await peek("curve:" + p.code))?.ageMs ?? Infinity })));
+  ages.sort((a, b) => b.age - a.age);
+  const done: string[] = [];
+  for (const x of ages) {
+    if (x.age < minAgeMs) continue;
+    if (Date.now() - startedAt + perPairMs > budgetMs) break;
+    try { await cached("curve:" + x.p.code, 0, () => buildCurve(x.p, startedAt + budgetMs + 1500)); done.push(x.p.code); } catch { /* try again next run; the old copy keeps serving */ }
+  }
+  return done;
 }
 
 export async function lookAlikes(p: Pair): Promise<{ list: LookAlike[]; fetchedAt: string }> {
@@ -187,13 +216,13 @@ async function buildRatesTable() {
   const fr = await fairRates();
   const rows = [];
   for (const p of PAIRS) {
-    const [c, pg] = await Promise.all([curve(p.code), peg(p.code)]);
-    const pts = c.points as CurvePoint[];
+    const [c, pg] = await Promise.all([curvePeek(p.code), peg(p.code)]);
+    const pts = (c?.points ?? []) as CurvePoint[];
     rows.push({
       code: p.code, symbol: p.symbol, currency: p.currency, flag: p.flag, issuer: p.issuer, mint: p.mint,
       fair: fr.rates[p.code].fair, usdcCross: fr.rates[p.code].usdcCross, gapPct: fr.rates[p.code].gapPct,
-      best500: c.points.find((x: any) => x.usd === 500)?.out ?? null, loss500: lossAt(pts, 500), loss20k: c.points.find((x: any) => x.usd === 20000)?.pct ?? null,
-      liquidityUsd: pg.mainPool?.liquidityUsd ?? null, nowPct: pg.nowPct, drift30: pg.drift30, spark: pg.spark, lookAlikes: pg.lookAlikes.length, curveAt: c.fetchedAt,
+      best500: c?.points.find((x) => x.usd === 500)?.out ?? null, loss500: lossAt(pts, 500), loss20k: pts.find((x) => x.usd === 20000)?.pct ?? null,
+      liquidityUsd: pg.mainPool?.liquidityUsd ?? null, nowPct: pg.nowPct, drift30: pg.drift30, spark: pg.spark, lookAlikes: pg.lookAlikes.length, curveAt: c?.fetchedAt ?? null, warming: !c,
     });
   }
   return { rows, sources: fr.sources, stale: fr.stale, at: new Date().toISOString() };

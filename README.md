@@ -45,21 +45,24 @@ Every number on screen lists its source and how old it is. "Data by Coingecko AP
 - **Sign in with your Solana wallet**: the server writes a one-time message (with a nonce that expires in 5 minutes and can be used once), your wallet signs it, the server checks the signature and starts a session stored in the database (httpOnly cookie). Sign out, or sign out of every device.
 - **Live routes**: Jupiter Swap API quotes over Solana pools (Orca, Raydium, Meteora and others).
 - **Token facts from the chain**: decimals, freeze authority and mint authority are read from each token's mint account over Solana RPC, never typed in.
-- **Real swap**: the server asks Jupiter to build the transaction for your wallet only and checks that your wallet is the fee payer and the only signer. Your wallet signs and sends it. Midrate then reads the confirmed transaction (`getTransaction`) and stores the amount that actually reached your wallet. It refuses transactions not signed by your wallet, failed transactions, and transactions older than the quote.
+- **Wallet toolkit**: `@solana/wallet-adapter-react` with the Wallet Standard. Midrate ships no wallet list of its own; it shows whatever the browser has registered (Phantom, Solflare, Backpack and any other Wallet Standard wallet), including inside Phantom's and Solflare's phone app browsers. If the phone browser has no wallet, the picker offers "Open in Phantom app" and "Open in Solflare app" links. The last wallet is reconnected silently on reload (autoConnect).
+- **Real swap, step by step**: (1) before anything is built, the server reads your live USDC and SOL from Solana and refuses with a plain sentence if you are short ("You have 3.20 USDC, this swap needs 5.00." or "You need about 0.0031 SOL for the network fee..."). (2) Jupiter builds the transaction for your wallet only; the server checks your wallet pays the fee and is the only signer, then dry-runs it on Solana (nothing is charged). (3) Your wallet signs it; the app never lets a quote older than 35 seconds be signed without showing you the new numbers first. (4) The server checks the signed transaction is exactly the one it built and signed by you, sends it to Solana, and tracks it by its signature. (5) When Solana confirms it, Midrate reads the transaction and stores what actually reached your wallet next to the quote, once, even if the page was closed (the next page load, or the scheduled job, finishes it). A failed or expired transaction is never recorded as a swap.
 
 ## What works today, and what is not built yet
-Works (checked on 13 Dec 2026, see `docs/live-check.json`):
-- Live fair rates, routes, cost curves, peg history, risk chips and look-alike warnings for all five currencies.
-- Wallet sign-in with server sessions; replaying a used sign-in message is refused.
-- Building a real swap transaction for a signed-in wallet.
-- A 5 USDC to EURC swap built the same way and simulated on Solana mainnet for a real USDC holder: no errors (72,412 compute units). Nothing was sent.
-- Reading the actual fill from a real confirmed mainnet swap (transaction YNBG5r2g..., used as a test fixture).
-- Alerts and history saved per account.
+Works (checked on 13 Dec 2026, see `docs/live-check.json` and `docs/wallet-audit-2026-12-13.md`):
+- Live fair rates, routes, cost curves, peg history, risk chips and look-alike warnings for all five currencies. Quotes for every currency at $1, $5, $2,000 and $20,000 (the one gap: XSGD at $20,000 has no route, and the app says so and suggests a smaller amount or several swaps).
+- Typed amounts are checked in plain English: zero, negative, more than 2 decimals, below $1 and above $20,000 are all refused with a sentence that says what to change.
+- Wallet sign-in with server sessions; replaying a used sign-in message is refused. Reload keeps you signed in. Switching accounts in the wallet, or disconnecting it, signs you out on the server and says so. An ended session (7 days, or "sign out everywhere" on another device) is noticed when the tab is used again and asks you to sign in again.
+- The same alerts and history on every device you sign in on (they live in the database, not in the browser).
+- Empty wallet, no USDC, too little USDC, no SOL and too little SOL are caught before signing, on the page and again on the server. Real Solana answers to a dry run were checked and mapped to plain words (empty wallet, not enough USDC or SOL, slippage).
+- A signature you cancel, a swap that expires, a price that moves past your slippage limit, a failed transaction and a network that drops halfway each give a clear message and a safe retry that never signs or sends twice.
+- A 5 USDC to EURC swap built the same way and simulated on Solana mainnet for a real USDC holder: no errors. Nothing was sent.
+- Reading the actual fill from a real confirmed mainnet swap (a real transaction is used as a test fixture).
 
 Not built yet:
-- A real swap signed through the app on mainnet (needs a small funded wallet; it will be recorded here with its transaction link once done).
+- A real swap signed through the app on mainnet with a funded wallet (it will be recorded here with its transaction link once done). Everything before the final send was tested against the real chain; the send itself was tested with a fake wallet and scripted server answers.
+- Testing inside a real Phantom or Solflare app browser on a phone (the wallet registration was tested with a fake Wallet Standard wallet in a phone-sized browser).
 - Push or email alerts (alerts show in the app only).
-- Public hosting (the app runs locally; the database for hosting is Neon and is not connected yet).
 - Devnet: Jupiter routes and these stablecoin pools exist only on mainnet, so there is no devnet version of the swap. Midrate never sends anything during tests.
 
 ## Run it
@@ -68,19 +71,22 @@ npm install
 cp .env.example .env.local   # fill in COINGECKO_DEMO_API_KEY, SESSION_SECRET, CRON_SECRET
 npm run build && npm start   # http://localhost:3000
 ```
-Without `DATABASE_URL` it uses an embedded Postgres in `./data-local`. Set `DATABASE_URL` to a Neon connection string for hosting. `JUPITER_API_KEY` is optional (keyless works at a slower rate). Two scheduled Netlify functions (`netlify/functions/`) refresh rates every 15 minutes and check alerts every 10.
+Without `DATABASE_URL` it uses an embedded Postgres in `./data-local`. Set `DATABASE_URL` to a Neon connection string for hosting. `JUPITER_API_KEY` and `SOLANA_RPC_URL` (for example a free Helius key) are optional; without them the public endpoints are used at their slower rate limits. Two scheduled Netlify functions (`netlify/functions/`): one rebuilds the two oldest cost curves every 10 minutes (skipped when nobody has visited for 6 hours, to save hosting compute; pages always serve the saved copy instantly and show its age), one checks alerts and finishes unfinished swaps every 10 minutes.
 
 ## Tests
-- Unit (`npm test`, vitest): 43 tests. Fair-rate maths, loss, decimals, cost curve, split, peg drift, risk chips, allowlist and look-alike rejection, plain-request parser, sign-in signatures, reading a real fill, alerts.
-- Security (`npm run test:security`, needs the server running): dependency audit (0 high, 0 critical), secret scan of git files and browser bundles, security headers, cross-site POST refused, input validation, sessions required, forged cookies refused, cron secret, rate limit (429 on the 21st quote in a minute).
-- Live check (`node tests/integration/live.mjs`): sign-in, replay refusal, live quote, server build, mainnet simulation, real fill fixture.
+- Unit (`npm test`, vitest): 116 tests. Fair-rate maths, loss, decimals, cost curve, split, peg drift, risk chips, allowlist and look-alike rejection, plain-request parser, sign-in signatures, reading a real fill, alerts, amount rules, plain errors, Solana error mapping, balance maths (empty wallet, SOL but no USDC, USDC but no SOL, exact boundaries), the whole swap flow with injected steps (every failure path, never signs or sends twice), signed-transaction checks (tampering, wrong signer), recording by signature (confirmed once, failed, expired, duplicate and parallel settles), session/wallet sync rules.
+- Live chain (`npx vitest run --config vitest.live.config.ts`): real mainnet, read-only: an empty wallet, a funded wallet, real token-account addresses, dry runs (empty wallet answers InvalidAccountForFee, too much USDC answers Jupiter error 6024, a normal swap passes).
+- Quotes and sessions over HTTP (`node tests/integration/flows.mjs`, needs the server running): 20 live quotes (5 currencies x 4 sizes), 7 bad amounts, empty-wallet refusal at check and build, two devices on one wallet, sign-out, sign-out everywhere, stale quote refused.
+- Browser (`node tests/e2e/wallet-e2e.cjs`, needs the server running): a fake Wallet Standard wallet named Phantom, Solflare and Backpack in a desktop and an iPhone-sized browser: detection, sign-in, reload with autoConnect, account switch, disconnect, sign-out, ended session; then the swap sheet: empty wallet, 3.20 USDC, cancelled signature, slippage refusal, network drop (one signature, four sends, no second swap), success, stale price.
+- Security (`npm run test:security`, needs the server running): dependency audit (0 high, 0 critical), secret scan of git files and browser bundles, security headers, cross-site POST refused, input validation, plain-English amount errors, sessions required on every swap route, forged cookies refused, cron secret, rate limit (429 on the 31st quote in a minute).
+- Live check (`node tests/integration/live.mjs`): sign-in, replay refusal, live quote, empty wallet refused before build, mainnet simulation, real fill fixture.
 - Load (`npm run test:load`, autocannon, 20 connections, 10 s, local production build):
 
 | Endpoint | Requests a second | p50 | p90 | p97.5 | p99 | Errors |
 | --- | --- | --- | --- | --- | --- | --- |
-| /api/rates | 1,277 | 14 ms | 19 ms | 25 ms | 29 ms | 0 |
-| /api/curve?code=eur | 442 | 43 ms | 49 ms | 55 ms | 82 ms | 0 |
-| /api/peg/mxn | 212 | 91 ms | 98 ms | 104 ms | 185 ms | 0 |
+| /api/rates | 679 | 27 ms | 34 ms | 43 ms | 47 ms | 0 |
+| /api/curve?code=eur | 429 | 45 ms | 51 ms | 56 ms | 82 ms | 0 |
+| /api/peg/mxn | 219 | 88 ms | 94 ms | 104 ms | 176 ms | 0 |
 
 ## Please read
 Midrate is an information tool, not financial advice. You sign every swap from your own wallet and you are responsible for it. Prices move between the quote and the fill; you get at least the worst-case amount shown or the swap fails. Small stablecoins can lose their value against the currency they track, and issuers can freeze them. This code has not had an outside audit.

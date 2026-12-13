@@ -10,7 +10,15 @@ export default function History() {
   const { wallet, loading, signOut } = useAuth();
   const [rows, setRows] = useState<any[] | null>(null);
   const [err, setErr] = useState("");
-  useEffect(() => { if (wallet) api("/api/swaps").then((r) => setRows(r.swaps)).catch((e) => setErr(e.message)); }, [wallet]);
+  useEffect(() => {
+    if (!wallet) { setRows(null); return; }
+    let live = true;
+    const load = () => api("/api/swaps").then((r) => { if (live) setRows(r.swaps); }).catch((e) => { if (live) setErr(e.message); });
+    load();
+    // A swap confirmed while the page was closed is picked up by its signature and shown here once.
+    api<{ recorded: number }>("/api/swap/pending").then((r) => { if (r.recorded > 0) load(); }).catch(() => {});
+    return () => { live = false; };
+  }, [wallet]);
   return (
     <section className="dp pg">
       <div className="lhead"><h2>Your swaps</h2><p>Read from the Solana transaction itself after it lands, never from what the app expected.</p></div>

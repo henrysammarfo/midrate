@@ -11,7 +11,7 @@ export function Spark({ data }: { data: [number, number][] }) {
   return (<svg className="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-label="30-day value chart"><line x1="0" x2="100" y1={y(1)} y2={y(1)} className="spark-one" /><path d={d} /></svg>);
 }
 
-export type Row = { code: string; symbol: string; currency: string; fair: number; best500: number | null; loss500: number | null; loss20k: number | null; liquidityUsd: number | null; nowPct: number | null; drift30: number | null; spark: [number, number][]; lookAlikes: number; gapPct: number | null; usdcCross: number | null };
+export type Row = { code: string; symbol: string; currency: string; fair: number; best500: number | null; warming?: boolean; loss500: number | null; loss20k: number | null; liquidityUsd: number | null; nowPct: number | null; drift30: number | null; spark: [number, number][]; lookAlikes: number; gapPct: number | null; usdcCross: number | null };
 const lvl = (p: number | null) => (p === null ? "high" : p < 0.3 ? "ok" : p < 1 ? "watch" : "high");
 
 export default function RateCard({ r }: { r: Row }) {
@@ -20,8 +20,8 @@ export default function RateCard({ r }: { r: Row }) {
       <div className="rc-top"><span className="rc-code">{r.code.toUpperCase()}</span><span className="rc-name">{r.currency}<small>{r.symbol}</small></span></div>
       <dl className="rc-grid">
         <div><dt>Fair rate per $1</dt><dd className="num">{money(r.fair, 4)}</dd></div>
-        <div><dt>Best route at $500</dt><dd className="num">{r.best500 ? money(r.best500 / 500, 4) : "no route"}</dd></div>
-        <div><dt>Loss at $500</dt><dd className={"num lv-" + lvl(r.loss500)}>{r.loss500 === null ? "no route" : pct(r.loss500)}</dd></div>
+        <div><dt>Best route at $500</dt><dd className="num">{r.best500 ? money(r.best500 / 500, 4) : r.warming ? "updating…" : "no route"}</dd></div>
+        <div><dt>Loss at $500</dt><dd className={"num lv-" + lvl(r.loss500)}>{r.loss500 === null ? (r.warming ? "updating…" : "no route") : pct(r.loss500)}</dd></div>
         <div><dt>Loss at $20,000</dt><dd className={"num lv-" + lvl(r.loss20k)}>{r.loss20k === null ? "no route" : pct(r.loss20k)}</dd></div>
         <div><dt>Main pool depth</dt><dd className="num">{r.liquidityUsd === null ? "none" : "$" + Math.round(r.liquidityUsd).toLocaleString("en-US")}</dd></div>
         <div><dt>Value now</dt><dd className="num">{r.nowPct === null ? "–" : (100 + r.nowPct).toFixed(2) + "%"}</dd></div>

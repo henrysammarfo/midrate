@@ -1,5 +1,6 @@
 import "server-only";
 import { env } from "./env";
+import { PRIORITY_CAP } from "./balance";
 
 // Jupiter Swap API. Keyless is 0.5 requests a second, a free key is 1 a second: one queue per server process.
 const BASE = "https://api.jup.ag/swap/v1";
@@ -37,7 +38,7 @@ export async function buildSwap(quoteResponse: JupQuote, userPublicKey: string):
     const r = await fetch(BASE + "/swap", {
       method: "POST",
       headers: { "content-type": "application/json", ...headers() },
-      body: JSON.stringify({ quoteResponse, userPublicKey, dynamicComputeUnitLimit: true, dynamicSlippage: false, prioritizationFeeLamports: { priorityLevelWithMaxLamports: { maxLamports: 200000, priorityLevel: "medium" } } }),
+      body: JSON.stringify({ quoteResponse, userPublicKey, dynamicComputeUnitLimit: true, dynamicSlippage: false, prioritizationFeeLamports: { priorityLevelWithMaxLamports: { maxLamports: Number(PRIORITY_CAP), priorityLevel: "medium" } } }),
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
     });

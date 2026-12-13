@@ -29,6 +29,15 @@ export async function cached<T>(key: string, ttlMs: number, fetcher: () => Promi
   }
 }
 
+/** Read the saved value whatever its age. Never calls the source. */
+export async function peek<T>(key: string): Promise<{ value: T; fetchedAt: string; ageMs: number } | null> {
+  const d = await db();
+  const [row] = await d.select().from(schema.cache).where(eq(schema.cache.key, key)).limit(1);
+  if (!row) return null;
+  const at = new Date(row.fetchedAt).getTime();
+  return { value: row.value as T, fetchedAt: new Date(at).toISOString(), ageMs: Date.now() - at };
+}
+
 export async function countCall(source: string): Promise<number> {
   const d = await db();
   const day = new Date().toISOString().slice(0, 10);
