@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { runSwap, HttpError, walletErrorMessage, type FlowDeps, type AttemptStatus } from "../lib/swapflow";
+import { runSwap, HttpError, walletErrorMessage, signBlocker, withTimeout, type FlowDeps, type AttemptStatus } from "../lib/swapflow";
 import { checkBalance, solNeeded, usdcNeeded } from "../lib/balance";
 const GOOD = checkBalance({ usd: 5, usdcAtoms: usdcNeeded(5), solLamports: solNeeded(false), hasOutAccount: false, outSymbol: "EURC" });
 const mk = (o: Partial<FlowDeps> = {}) => {
@@ -99,5 +99,35 @@ describe("the swap flow", () => {
   it("a session that ended at send time stops cleanly (401 is a definite no)", async () => {
     const { deps } = mk({ send: async () => { throw new HttpError("Your session ended. Sign in again.", 401); } });
     expect(await runSwap(deps, "Q")).toMatchObject({ kind: "error", stage: "sending" });
+  });
+});
+
+
+describe("sign button is never silently dead", () => {
+  const empty = { ok: false, messages: ["This wallet has no USDC on Solana. This swap needs 5.00 USDC.", "This wallet has no SOL. You need about 0.0030 SOL for the network fee."], newAccount: false, usdc: { have: 0, need: 5 }, sol: { have: 0, need: 0.003 } } as any;
+  const good = { ...empty, ok: true, messages: [] };
+  const base = { agreed: true, connected: true, balBusy: false, balErr: "", bal: good };
+  it("empty wallet: says what is missing and that nothing was sent", () => {
+    const m = signBlocker({ ...base, bal: empty })!;
+    expect(m).toMatch(/no USDC/); expect(m).toMatch(/no SOL/); expect(m).toMatch(/Nothing was sent/);
+  });
+  it("unticked box, still checking, failed check and disconnected wallet each get their own sentence", () => {
+    expect(signBlocker({ ...base, agreed: false })).toMatch(/Tick the box/);
+    expect(signBlocker({ ...base, balBusy: true })).toMatch(/Still checking/);
+    expect(signBlocker({ ...base, bal: null, balErr: "No connection." })).toBe("No connection.");
+    expect(signBlocker({ ...base, bal: null })).toMatch(/couldn't check/);
+    expect(signBlocker({ ...base, connected: false })).toMatch(/isn't connected/);
+  });
+  it("everything fine: no blocker", () => { expect(signBlocker(base)).toBeNull(); });
+  it("a wallet that never answers ends in a plain message instead of hanging", async () => {
+    const e = await withTimeout(new Promise<string>(() => {}), 20).catch((x) => x);
+    expect(walletErrorMessage(e)).toMatch(/didn't respond/);
+    expect(await withTimeout(Promise.resolve("ok"), 20)).toBe("ok");
+  });
+  it("no response from the wallet during a swap stops before sending", async () => {
+    const { deps } = mk({ sign: async () => { throw await withTimeout(new Promise(() => {}), 10).catch((x) => x); } });
+    const r = await runSwap(deps, "Q");
+    expect(r).toMatchObject({ kind: "error", stage: "signing" }); expect((r as any).message).toMatch(/didn't respond/);
+    expect(deps.send).not.toHaveBeenCalled();
   });
 });

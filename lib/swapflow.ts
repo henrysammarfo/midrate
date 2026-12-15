@@ -25,8 +25,29 @@ export type FlowResult =
 
 const msgOf = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
+export const WALLET_WAIT_MS = 90_000;
+export const NO_RESPONSE = "Your wallet didn't respond. Open Phantom, close any waiting request, then tap the button again. Nothing was sent and you were not charged.";
+/** Stops a wallet that never answers (some in-app browsers drop the request without a popup) from leaving the button stuck. */
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => { const e = new Error("WalletNoResponse"); e.name = "WalletNoResponse"; reject(e); }, ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
+
+/** Why the sign button can't go yet, in plain words, or null when it can. The button is never silently dead: a tap always says something. */
+export function signBlocker(i: { agreed: boolean; connected: boolean; balBusy: boolean; balErr: string; bal: BalanceInfo | null }): string | null {
+  if (!i.connected) return "Your wallet isn't connected. Connect the wallet you signed in with, then try again.";
+  if (i.balBusy) return "Still checking your wallet's USDC and SOL. Give it a second, then tap again.";
+  if (i.balErr || !i.bal) return i.balErr || "We couldn't check your wallet's balance, so we didn't ask you to sign. Tap Check again.";
+  if (!i.bal.ok) return (i.bal.messages.length ? i.bal.messages.join(" ") : "Your wallet doesn't have enough USDC or SOL for this swap.") + " Nothing was sent.";
+  if (!i.agreed) return "Tick the box above to confirm you understand the risks, then tap again.";
+  return null;
+}
+
 export function walletErrorMessage(e: unknown): string {
   const t = (e instanceof Error ? e.name + " " + e.message : String(e ?? "")) + " " + String((e as any)?.code ?? "");
+  if (/WalletNoResponse/.test(t)) return NO_RESPONSE;
   if (/reject|denied|declin|cancel|4001|dismiss|closed/i.test(t)) return "You cancelled in your wallet. Nothing was sent and you were not charged. Tap the button to try again.";
   if (/blockhash|expired|timeout|timed out/i.test(t)) return "The wallet took too long and the swap request expired. Nothing was sent. Get a fresh quote and try again.";
   if (/not connected|WalletNotConnected|disconnected/i.test(t)) return "Your wallet isn't connected. Connect it and try again.";

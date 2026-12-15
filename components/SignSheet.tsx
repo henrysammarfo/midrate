@@ -1,9 +1,9 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { api, money, pct, short, SYM } from "@/lib/client";
-import { runSwap, HttpError, type FlowDeps, type FlowStage, type AttemptStatus } from "@/lib/swapflow";
+import { runSwap, HttpError, signBlocker, walletErrorMessage, withTimeout, WALLET_WAIT_MS, type FlowDeps, type FlowStage, type AttemptStatus } from "@/lib/swapflow";
 import type { BalanceInfo } from "@/lib/balance";
 import { useAuth } from "./Providers";
 import { IconClose, IconExternal } from "./Icons";
@@ -50,15 +50,24 @@ export default function SignSheet({ q, symbol, onClose, requote }: { q: Q; symbo
       if (!w.connected || !w.publicKey || w.publicKey.toBase58() !== wallet) throw new Error("WalletNotConnected");
       if (!w.signTransaction) throw new Error("This wallet does not support signTransaction");
       const tx = VersionedTransaction.deserialize(Uint8Array.from(atob(t), (c) => c.charCodeAt(0)));
-      return b64((await w.signTransaction(tx)).serialize());
+      return b64((await withTimeout(Promise.resolve(w.signTransaction(tx)), WALLET_WAIT_MS)).serialize());
     },
     send: (attemptId, signedTransaction) => { setAttempt(attemptId); return wrap(() => api("/api/swap/send", { method: "POST", body: JSON.stringify({ attemptId, signedTransaction }) })); },
     status: (id) => wrap(() => api<AttemptStatus>("/api/swap/status?attempt=" + id)),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   };
 
+  const msgRef = useRef<HTMLDivElement>(null);
+  // On a phone the message can sit below the fold: bring it into view whenever it changes.
+  useEffect(() => { if (msg || info) msgRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [msg, info]);
+
   const go = async () => {
     setMsg(""); setInfo("");
+    const why = signBlocker({ agreed: ok, connected, balBusy, balErr, bal });
+    if (why) { setMsg(why); if (!bal && !balBusy) checkBalance(); return; }
+    try { await run(); } catch (e) { setMsg(walletErrorMessage(e)); setPhase("error"); }
+  };
+  const run = async () => {
     // A price older than 35 seconds is never signed. Fetch a new one and make the person look at it again.
     if (Date.now() - new Date(q.route.fetchedAt).getTime() > STALE_MS) {
       setPhase("working"); setStage("requoting");
@@ -88,7 +97,7 @@ export default function SignSheet({ q, symbol, onClose, requote }: { q: Q; symbo
 
   const working = phase === "working";
   const short_ = bal && !bal.ok;
-  const canSign = ok && connected && !!bal?.ok && !working && phase !== "pending" && !balBusy;
+  const canSign = !working && phase !== "pending";
   return (
     <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label="Review and sign" onClick={!working ? onClose : undefined}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
@@ -130,8 +139,10 @@ export default function SignSheet({ q, symbol, onClose, requote }: { q: Q; symbo
             {working ? <><i className="spinner" />{WORKING[stage]}</> : phase === "error" ? "Try again" : "Sign swap in wallet"}
           </button>
         )}
-        {info ? <p className="hint" role="status">{info}</p> : null}
-        {msg ? <p className={phase === "pending" ? "hint" : "error-line"} role="alert">{msg}</p> : null}
+        <div ref={msgRef}>
+          {info ? <p className="hint" role="status">{info}</p> : null}
+          {msg ? <p className={phase === "pending" ? "hint" : "error-line"} role="alert">{msg}</p> : null}
+        </div>
         {sig && phase !== "done" ? <a className="link" href={"https://solscan.io/tx/" + sig} target="_blank" rel="noreferrer">Transaction {short(sig, 6)} <IconExternal width={16} /></a> : null}
       </div>
     </div>
