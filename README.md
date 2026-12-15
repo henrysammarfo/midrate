@@ -1,8 +1,27 @@
 # Midrate: the real cost of swapping dollars into euros, pounds, pesos and more on Solana
 
-People paid in dollar stablecoins who spend in another currency (freelancers, remote workers, small businesses) can swap on Solana in seconds. But most swap screens don't show the real exchange rate, the hidden cost at their size, or whether a small local stablecoin has slipped from its value. They find out after the swap.
+Live app: https://midrate-ds38.netlify.app
 
-Midrate takes a fair rate from Coingecko API currency data, measures every Solana route against it using Coingecko onchain pool data, and shows the cost and the risk in plain numbers before anything is signed. You sign the swap from your own wallet. Midrate never holds your money.
+## The problem
+Many freelancers, remote workers and small businesses are paid in dollar stablecoins but spend, save or pay staff in euros, pounds, Swiss francs, Mexican pesos or Singapore dollars. On Solana they can swap dollars into a local-currency stablecoin in seconds. But most swap screens only show how many coins they get. They do not show the real exchange rate for that currency, how much is lost at the amount they swap, or whether a smaller local stablecoin is still holding its value. People find out what the swap really cost only after it is done.
+
+## What Midrate does
+Midrate takes a fair exchange rate from Coingecko API currency data, compares the best live Solana route with it, and shows the cost in real money and percent before anything is signed. It also shows how the cost changes with the amount, whether the coin is holding its value, whether its issuer can freeze it, and whether look-alike tokens with the same name exist. You sign the swap from your own wallet. Midrate never holds your money.
+
+## Live quote proof
+Open https://midrate-ds38.netlify.app/rates to see all five currencies side by side, or https://midrate-ds38.netlify.app/swap?c=gbp to see one swap checked. Every number comes from live mainnet quotes and live Coingecko data, and each one lists its source and age.
+
+What the live site showed on 15 Dec 2026 at about 15:24 Accra time (UTC+0), for $2,000 USDC into British pounds (VGBP):
+- Best live route: £1,494.10
+- At the fair rate: £1,559.05
+- You lose: £64.95, which is 4.17%
+- Fair rate per $1: 0.77952, route rate per $1: 0.74705
+
+These numbers move every minute, so the site may show slightly different values when you open it.
+
+On a phone, open the site inside Phantom's in-app browser on iPhone, so the wallet can connect and sign.
+
+**About the swap:** the "Review and sign" button builds a real swap and asks your wallet to sign a real Solana mainnet trade in Phantom. No demo trade was made for this submission, so there is no swap transaction link to show. A 5 USDC to EURC swap built the same way was simulated on Solana mainnet for a real USDC holder with no errors, and nothing was sent. Reading the actual amount received was tested with a real confirmed mainnet swap used as a test example.
 
 ## What it does
 - **Find**: type "turn $2,000 into euros" (or pick a currency and drag the amount). Midrate shows the fair rate, the best live route on Solana (Jupiter), and how much you lose in money and percent.
@@ -60,9 +79,9 @@ Works (checked on 13 Dec 2026, see `docs/live-check.json` and `docs/wallet-audit
 - Reading the actual fill from a real confirmed mainnet swap (a real transaction is used as a test fixture).
 
 Not built yet:
-- A real swap signed through the app on mainnet with a funded wallet (it will be recorded here with its transaction link once done). Everything before the final send was tested against the real chain; the send itself was tested with a fake wallet and scripted server answers.
-- Testing inside a real Phantom or Solflare app browser on a phone (the wallet registration was tested with a fake Wallet Standard wallet in a phone-sized browser).
-- Push or email alerts (alerts show in the app only).
+- A real swap signed through the app on mainnet with a funded wallet. No demo trade has been made. Everything before the final send was tested against the real chain; the send itself was tested with a fake wallet and scripted server answers.
+- Testing inside a real Phantom or Solflare app browser on a phone (not built yet) (the wallet registration was tested with a fake Wallet Standard wallet in a phone-sized browser).
+- Push or email alerts (not built yet; alerts show in the app only).
 - Devnet: Jupiter routes and these stablecoin pools exist only on mainnet, so there is no devnet version of the swap. Midrate never sends anything during tests.
 
 ## Run it
@@ -95,6 +114,7 @@ Midrate is an information tool, not financial advice. You sign every swap from y
 Look and feel: the free "Nightward" template from MotionSites (https://motionsites.ai/design/velvet-shield-landing), renamed and rewritten for Midrate. The hero video and the three step icons are that template's own media, loaded from its public links. Data by Coingecko API. Routes by Jupiter.
 
 ## Screenshots
+Taken on 13 Dec 2026 from the live app.
 ![Landing](docs/screenshots/landing-desktop.png)
 ![Swap](docs/screenshots/swap-desktop.png)
 ![Swap on a phone](docs/screenshots/swap-iphone14.png)
